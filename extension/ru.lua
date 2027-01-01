@@ -1,5 +1,8 @@
 -- Russian UI strings. Keep the English keys in sync with the source text.
 return {
+  ["Adjustments"]="Коррекция",
+  ["Expand"]="Развернуть",
+  ["Restore"]="Свернуть",
   -- Filter names and controls
   ["Light"]="Свет",
   ["Exposure ×0.01 EV"]="Экспозиция ×0.01 EV",

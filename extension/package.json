@@ -2,7 +2,7 @@
   "name": "aseprite-cc",
   "displayName": "Aseprite CC",
   "description": "Smart color grading for layers, groups and animation",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": { "name": "dimzo" },
   "categories": ["Scripts"],
   "contributes": { "scripts": [{ "path": "./main.lua" }] }

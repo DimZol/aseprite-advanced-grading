@@ -303,9 +303,23 @@ function P:export()
     self:status(tr("Export complete"))
   end
 end
+function P:toggleSize()
+  local w,h=app.window.width,app.window.height
+  if self.restoreBounds then
+    local b=self.restoreBounds
+    local bw,bh=min(w,b.width),min(h,b.height)
+    self.d.bounds=Rectangle(max(0,min(w-bw,b.x)),max(0,min(h-bh,b.y)),bw,bh)
+    self.restoreBounds=nil
+  else
+    self.restoreBounds=self.d.bounds
+    self.d.bounds=Rectangle(0,0,w,h)
+  end
+  self.labels.expand=self.restoreBounds and "Restore" or "Expand"
+  self.d:modify{id="expand",text=tr(self.labels.expand)}
+  self.d:repaint()
+end
 function P:zoomBy(direction)
-  local fit=min(self.vw/self.s.width,(self.vh-(self.hist and 23 or 0))/self.s.height)
-  local z=self.zoom or fit
+  local z=self.zoom or self.fitScale or 1
   if direction>0 then self.zoom=min(64,z<1 and min(1,z*2) or floor(z)+1)
   else self.zoom=max(.03125,z<=1 and z/2 or math.ceil(z)-1) end
   self.d:repaint()
@@ -334,7 +348,7 @@ function P:close()
   if self.s.isValid then
     for _,listener in ipairs(self.listeners) do self.s.events:off(listener) end
   end
-  local b=self.d.bounds
+  local b=self.restoreBounds or self.d.bounds
   self.prefs.rect={x=b.x,y=b.y,w=b.width,h=b.height}
   self.prefs.hist=self.hist
   if self.onclose then self.onclose() end
@@ -377,7 +391,7 @@ function P:build()
       if not p.updating then p:call(function() fn(ev) end) end
     end
   end
-  local d=Dialog{title="Aseprite CC",resizeable=true,onclose=function() p:close() end}
+  local d=Dialog{title="Aseprite CC",resizeable=true,autofit=0,onclose=function() p:close() end}
   self.d=d
   local function modify(id,fn)
     return action(function() p:change();fn(p:fx(),d.data[id]) end)
@@ -389,22 +403,24 @@ function P:build()
     else p.split=max(0,min(1,ev.x/p.vw)) end
     d:repaint()
   end
-  d:combobox{id="target",options={tr("Master • Scene")},onchange=action(function()
-      local t=p.model.targets[indexOf(p.names,d.data.target)]
-      if t then p:choose(t,1) end
-    end)}
-   :samerow():button{id="active",text=caption("active","Active Layer"),onclick=function() p:activate() end}
-   :newrow():canvas{id="preview",width=294,height=100,onpaint=function(ev) V.preview(p,ev.context) end,
+  local preview={id="preview",width=190,height=290,onpaint=function(ev) V.preview(p,ev.context) end,
       onmousedown=function(ev)
         p.drag={x=ev.x,y=ev.y,dx=p.dx,dy=p.dy,pan=not p.split or ev.shiftKey}
         drag(ev)
       end,onmousemove=drag,onmouseup=function() p.drag=nil end,
       onwheel=function(ev) p:zoomBy(-ev.deltaY) end}
-   :newrow():button{id="fit",text=caption("fit","Fit"),onclick=function() p.zoom=nil;p.dx=0;p.dy=0;d:repaint() end}
-   :button{text="1:1",onclick=function() p.zoom=1;p.dx=0;p.dy=0;d:repaint() end}
-   :samerow():check{id="split",text=caption("split","Before / After"),onclick=action(function() p.split=d.data.split and .5 or nil;p.pending=true end)}
+  d:tab{id="adjustments",text=caption("adjustments","Adjustments")}
+   :newrow():combobox{id="target",options={tr("Master • Scene")},onchange=action(function()
+      local t=p.model.targets[indexOf(p.names,d.data.target)]
+      if t then p:choose(t,1) end
+    end)}
+   :samerow():button{id="active",text=caption("active","Active Layer"),onclick=function() p:activate() end}
+   :newrow():check{id="split",text=caption("split","Before / After"),onclick=action(function() p.split=d.data.split and .5 or nil;p.pending=true end)}
    :check{id="hist",text=caption("hist","Histogram"),selected=p.hist,onclick=action(function() p.hist=d.data.hist;p.pending=true end)}
-   :newrow():canvas{id="list",width=284,height=48,vexpand=false,onpaint=function(ev) if p.target then V.stack(p,ev.context,C.defs) end end,
+   :samerow():button{id="fit",text=caption("fit","Fit"),onclick=function() p.zoom=nil;p.dx=0;p.dy=0;d:repaint() end}
+   :button{text="1:1",onclick=function() p.zoom=1;p.dx=0;p.dy=0;d:repaint() end}
+   :button{id="expand",text=caption("expand","Expand"),onclick=function() p:toggleSize() end}
+   :newrow():canvas{id="list",width=284,height=48,onpaint=function(ev) if p.target then V.stack(p,ev.context,C.defs) end end,
       onmousedown=action(function(ev)
         local j=p.scroll+ev.y//16+1
         if not p.target.stack[j] then return end
@@ -447,7 +463,7 @@ function P:build()
       },tr("Filter Stack"))
     end)}
    :newrow():label{id="strength",text=caption("strength","Strength %"),hexpand=false}:samerow():slider{id="mix",min=0,max=100,value=100,onchange=modify("mix",function(f,v) f.mix=v end)}
-   :newrow():canvas{id="control",width=284,height=42,vexpand=false,onpaint=function(ev) V.control(p,ev.context,C) end,
+   :newrow():canvas{id="control",width=284,height=42,onpaint=function(ev) V.control(p,ev.context,C) end,
      onmousedown=action(function(ev) p.controlDown=true;p:control(ev) end),
      onmousemove=action(function(ev) if p.controlDown then p:control(ev) end end),
      onmouseup=function() p.controlDown=false;p.knot=nil end}
@@ -480,6 +496,17 @@ function P:build()
    :button{id="bake",text=caption("bake","Bake"),onclick=action(function() p:bake() end)}
    :button{id="export",text=caption("export","Export"),onclick=action(function() p:export() end)}
    :button{id="close",text=caption("close","Close"),onclick=function() d:close() end}
+  -- In API 42 endtabs switches back to the outer grid before reading
+  -- hexpand. Insert the expanding canvas there, ahead of the fixed tab.
+  local options=setmetatable({vexpand=true},{__index=function(opts,key)
+    if key=="hexpand" then
+      opts.hexpand=false
+      d:newrow():canvas(preview)
+      return false
+    end
+  end})
+  d:endtabs(options)
+  if rawget(options,"hexpand")==nil then d:newrow():canvas(preview) end
 end
 function P.open(plugin,s,onclose)
   local p=setmetatable({prefs=plugin.preferences,s=s,onclose=onclose,dx=0,dy=0,scroll=0,
@@ -488,11 +515,13 @@ function P.open(plugin,s,onclose)
   p:reload(false)
   local old=p.prefs.rect
   local bounds
-  if old and old.w>200 and old.h>150 and old.x>=0 and old.y>=0 and old.x+old.w<=app.window.width and old.y+old.h<=app.window.height then
+  local size=p.d.sizeHint
+  if old and old.w>=size.width and old.h>=size.height and old.x>=0 and old.y>=0 and old.x+old.w<=app.window.width and old.y+old.h<=app.window.height then
     bounds=Rectangle(old.x,old.y,old.w,old.h)
-  elseif app.window.width>450 then
-    local size=p.d.sizeHint
-    bounds=Rectangle(max(0,app.window.width-size.width-22),min(36,max(0,app.window.height-size.height)),size.width,size.height)
+  else
+    local w=min(app.window.width,max(size.width,min(960,floor(app.window.width*.88))))
+    local h=min(app.window.height,max(size.height,min(660,app.window.height-24)))
+    bounds=Rectangle((app.window.width-w)//2,(app.window.height-h)//2,w,h)
   end
   p.d:show{wait=false,autoscrollbars=true,bounds=bounds}
   for _,name in ipairs{"change","layername","layeropacity","layervisibility","layerblendmode"} do

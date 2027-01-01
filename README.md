@@ -4,7 +4,9 @@
 
 Open **Edit → FX → Aseprite CC** to grade a layer, a group or the whole sprite. Stack filters, drag to reorder them and use **Before / After** to compare the live preview with the original.
 
-<img src="screenshots/grading.png" alt="Color Grading with separate shadow, midtone and highlight controls" width="49%"> <img src="screenshots/curves.png" alt="Curves with a split preview of the original and graded stairwell" width="49%">
+![Color Grading with the live preview on the left](screenshots/grading.png)
+
+**Expand** fills the Aseprite window. Scroll over the preview to zoom, drag to pan and click **Fit** to recenter. [See the split preview with Curves](screenshots/curves.png).
 
 **Install** the `.aseprite-extension` file from the latest release via **Edit → Preferences → Extensions → Add Extension**, then restart Aseprite.
 

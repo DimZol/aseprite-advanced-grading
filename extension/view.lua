@@ -36,8 +36,9 @@ function V.preview(p,gc)
   local img=p.after
   local iw,ih=p.s.width,p.s.height
   local height=h-(p.hist and 23 or 0)
-  local scale=p.zoom or min((w-6)/iw,(height-6)/ih)
-  if scale>1 then scale=floor(scale) end
+  local fit=min((w-6)/iw,(height-6)/ih)
+  p.fitScale=fit>1 and floor(fit) or fit
+  local scale=p.zoom or p.fitScale
   local dw,dh=max(1,floor(iw*scale)),max(1,floor(ih*scale))
   local x,y=floor((w-dw)/2+p.dx),floor((height-dh)/2+p.dy)
   local left,top,right,bottom=max(0,x),max(0,y),min(w,x+dw),min(height,y+dh)
